@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Normal Tipificada y Teorema Central del Límite (Sesión 9 · Luis)</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous" onload="initMath()"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge-top">Sesión 9 · Apuntes Interactivos para Luis · Estadística</div>
+      <h1>Normal Tipificada y Teorema Central del Límite</h1>
+      <p class="subtitle">
+        Descubre cómo una población fuertemente asimétrica (\(N=10\,000\)) genera medias muestrales \(\bar{X} \approx N\!\left(\mu, \frac{\sigma}{\sqrt{n}}\right)\) y sumas \(S_n \approx N(n\mu, \sigma\sqrt{n})\) cada vez más normales al aumentar \(n\).
+      </p>
+
+      <nav class="toggle-wrapper" role="tablist" aria-label="Secciones del aplicativo">
+        <button class="toggle-btn active" data-tab="sim" role="tab" aria-selected="true">Simulador TCL</button>
+        <button class="toggle-btn" data-tab="practice" role="tab" aria-selected="false">Ejercicio Examen</button>
+        <button class="toggle-btn" data-tab="theory" role="tab" aria-selected="false">Teoría y Tabla Z</button>
+        <button class="toggle-btn" data-tab="data" role="tab" aria-selected="false">Población vs Muestra</button>
+        <button class="toggle-btn" data-tab="quiz" role="tab" aria-selected="false">Practica (Quiz)</button>
+      </nav>
+    </header>
+
+    <!-- ==========================================
+         PESTAÑA 1: SIMULADOR DEL TEOREMA CENTRAL DEL LÍMITE
+         ========================================== -->
+    <section id="view-sim" class="view active">
+      <div class="scenario-bar">
+        <span class="scenario-label">Población de partida \(X\):</span>
+        <div class="scenario-pills">
+          <button class="scenario-btn active" data-pop="ficha9">📦 Ficha 9: Demanda Asimétrica (\(N=10\,000\), \(\mu=50.21\), \(\sigma=49.87\))</button>
+          <button class="scenario-btn" data-pop="uniform">📏 Uniforme Plana \(U(0, 100)\) (\(\mu=50\), \(\sigma=28.87\))</button>
+          <button class="scenario-btn" data-pop="bimodal">⚖️ Bimodal Extrema (dos picos, \(\mu=50\), \(\sigma=31.0\))</button>
+        </div>
+      </div>
+
+      <div class="action-panel">
+        <div class="panel-group">
+          <button class="btn btn-main" id="btn-draw-1">+1 Muestra</button>
+          <button class="btn btn-main" id="btn-draw-200">+200 Muestras</button>
+          <button class="btn btn-purple" id="btn-draw-2000">▶ Simular 2.000 Muestras (Ficha 9)</button>
+          <button class="btn btn-secondary" id="btn-animate">🎬 Animar en vivo</button>
+        </div>
+        <div class="panel-group">
+          <button class="btn btn-secondary" id="btn-sim-default">Restaurar Ficha 9</button>
+          <button class="btn btn-clear" id="btn-sim-reset">Reiniciar (\(M=0\))</button>
+        </div>
+      </div>
+
+      <!-- Controles de parámetros del TCL -->
+      <div class="params-card">
+        <div class="param-item">
+          <div class="param-header">
+            <label for="in-n">Tamaño de cada muestra (<strong>\(n\)</strong>)</label>
+            <span class="param-val" id="val-n">n = 30</span>
+          </div>
+          <input type="range" id="in-n" min="2" max="150" step="1" value="30">
+          <div class="quick-n-pills">
+            <button class="mini-pill" data-n="2">n=2</button>
+            <button class="mini-pill" data-n="5">n=5</button>
+            <button class="mini-pill" data-n="15">n=15</button>
+            <button class="mini-pill active" data-n="30">n=30 (Ficha 9)</button>
+            <button class="mini-pill" data-n="100">n=100</button>
+          </div>
+        </div>
+
+        <div class="param-item">
+          <div class="param-header">
+            <label for="in-stat">Estadístico en el eje horizontal</label>
+            <span class="param-val" id="val-stat-badge">Media \(\bar{X}\)</span>
+          </div>
+          <select id="in-stat" style="width:100%;margin-bottom:0.5rem;">
+            <option value="mean" selected>Media muestral X̄ ~ N(μ, σ/√n)</option>
+            <option value="sum">Suma muestral Sₙ = ∑Xᵢ ~ N(nμ, σ√n)</option>
+            <option value="z">Normal tipificada Z = (X̄ − μ) / (σ/√n) ~ N(0, 1)</option>
+          </select>
+          <label class="checkbox-pill" style="width:100%;justify-content:center;">
+            <input type="checkbox" id="in-fpc">
+            <span id="fpc-label">Aplicar factor finito FPC: √((N−n)/(N−1)) = 0.9985</span>
+          </label>
+        </div>
+
+        <div class="param-item">
+          <div class="param-header">
+            <label for="in-op">Evento de probabilidad</label>
+            <span class="param-val" id="val-event">X̄ &gt; 60</span>
+          </div>
+          <div class="cond-controls">
+            <select id="in-op">
+              <option value="gt" selected>Mayor que (&gt; c₁)</option>
+              <option value="lt">Menor o igual (&le; c₁)</option>
+              <option value="between">Entre (c₁ y c₂)</option>
+            </select>
+            <input type="number" id="in-c1" value="60" step="1" aria-label="Umbral c1">
+            <input type="number" id="in-c2" value="65" step="1" aria-label="Umbral c2" hidden>
+          </div>
+          <p class="note-muted" id="equiv-note" style="margin-top:0.45rem;">Equivale a \(S_{30} &gt; 1800\) y a \(Z &gt; 1.075\).</p>
+        </div>
+      </div>
+
+      <!-- Dos gráficos sincronizados: (1) Población X + última muestra individual, (2) Distribución muestral de X_bar -->
+      <div class="dual-charts">
+        <div class="chart-card compact-chart">
+          <div class="chart-header">
+            <div>
+              <h3>1. Población Original \(X\) (Datos Individuales)</h3>
+              <p class="chart-sub" id="pop-chart-sub">¡Observa que \(X\) NO es normal! Al extraer una muestra de tamaño \(n\), los puntos individuales siguen esta forma asimétrica.</p>
+            </div>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="dot dot-real"></span> Población \(X\) (\(\mu\), \(\sigma\))</span>
+            <span class="legend-item"><span class="dot dot-amber"></span> Última muestra extraída (\(n\) datos)</span>
+            <span class="legend-item"><span class="dot dot-purple"></span> Media \(\bar{x}\) de esa muestra</span>
+          </div>
+          <div class="svg-wrapper" id="pop-svg-wrap"></div>
+        </div>
+
+        <div class="chart-card compact-chart">
+          <div class="chart-header">
+            <div>
+              <h3 id="clt-chart-title">2. Distribución Muestral de la Media \(\bar{X}\) (TCL)</h3>
+              <p class="chart-sub" id="clt-chart-sub">Curva azul: campana Normal predicha por el TCL. Barras verdes: histograma empírico de las \(M\) medias muestrales simuladas.</p>
+            </div>
+            <label class="checkbox-pill">
+              <input type="checkbox" id="toggle-ficha-mark" checked>
+              <span>Marcar \(\bar{x}=57.42\) (Ficha 9)</span>
+            </label>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="dot dot-theo"></span> Campana TCL y área teórica</span>
+            <span class="legend-item"><span class="dot dot-sim"></span> Histograma de \(M\) muestras reales</span>
+            <span class="legend-item"><span class="dot dot-purple"></span> Muestra oficial Ficha 9 (\(\bar{x}=57.42\))</span>
+          </div>
+          <div class="svg-wrapper" id="clt-svg-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Tarjetas de resultados -->
+      <div class="results-grid">
+        <div class="card c-blue">
+          <h3>📐 Predicción Teórica (TCL)</h3>
+          <div class="big-number" id="theo-prob">14.12 %</div>
+          <p class="card-desc" id="theo-desc">Z = (60 − 50.21) / 9.105 = 1.075 → 1 − Φ(1.075)</p>
+          <div class="mini-stats">
+            <div><span>Centro teórico:</span> <strong id="theo-center">50.21</strong></div>
+            <div><span>Error estándar \(SE\):</span> <strong id="theo-se">9.105</strong></div>
+          </div>
+        </div>
+
+        <div class="card c-green">
+          <h3>🧪 Simulación Empírica (<span id="sim-m-count">0</span> muestras)</h3>
+          <div class="big-number" id="sim-prob">—</div>
+          <p class="card-desc" id="sim-desc">Pulsa «Simular 2.000 Muestras» para contrastar el TCL</p>
+          <div class="mini-stats">
+            <div><span>Promedio de medias:</span> <strong id="sim-mean-of-means">—</strong></div>
+            <div><span>Desv. empírica de \(\bar{X}\):</span> <strong id="sim-sd-of-means">—</strong></div>
+          </div>
+        </div>
+
+        <div class="card c-purple">
+          <h3>🏛️ Referencia Oficial Ficha 9</h3>
+          <div class="big-number" id="ref-prob">15.50 %</div>
+          <p class="card-desc" id="ref-desc">2.000 muestras n=30 en Ficha 9 (TCL: 14.12 %)</p>
+          <div class="mini-stats">
+            <div><span>Población \(\mu\) / \(\sigma\):</span> <strong>50.21 / 49.87</strong></div>
+            <div><span>Muestra CSV \(\bar{x}\) / \(z\):</span> <strong>57.42 / z = +0.791</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Convertidor rápido interactivo Media <-> Suma <-> Z -->
+      <div class="percentile-card">
+        <div class="percentile-top">
+          <div>
+            <h3>🔄 Convertidor Sincronizado: Media \(\bar{x}\) ↔ Suma \(S_n\) ↔ Valor Tipificado \(Z\)</h3>
+            <p class="chart-sub">Comprueba por qué \(\bar{X} &gt; 60\) es exactamente el mismo suceso que \(S_{30} &gt; 1800\).</p>
+          </div>
+          <div class="percentile-input-wrap">
+            <label for="in-conv-xbar">Media \(\bar{x}\):</label>
+            <input type="range" id="in-conv-xbar" min="20" max="85" step="0.1" value="57.4">
+            <span class="param-val" id="val-conv-xbar">57.42</span>
+          </div>
+        </div>
+        <div class="percentile-result" id="conv-result"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTAÑA 2: EJERCICIO TIPO EXAMEN (FICHA 9)
+         ========================================== -->
+    <section id="view-practice" class="view">
+      <div class="theory-container">
+        <div class="practice-hero">
+          <div class="practice-tag">Ejercicio Tipo Examen · Ficha 9 (Población N=10.000 y Muestra n=30)</div>
+          <h2>📈 Demanda Diaria Asimétrica y Teorema Central del Límite</h2>
+          <p>
+            <strong>Enunciado:</strong> Una empresa dispone de una población finita de \(N=10\,000\) jornadas con demanda diaria muy asimétrica (<code>sesion_09_poblacion.csv</code>). Se extrae sin reemplazo la muestra aleatoria <code>sesion_09_muestra.csv</code> (\(n=30\)).
+          </p>
+          <ol class="clean-list">
+            <li>Calcula la media \(\mu\) y desviación típica \(\sigma\) de la población real (\(N=10\,000\)). ¿Tiene forma normal la demanda individual?</li>
+            <li>Usando el TCL para muestras de tamaño \(n=30\), calcula el error estándar \(\sigma/\sqrt{30}\) y estima \(P(\bar{X} &gt; 60)\) y \(P(S_{30} &gt; 1800)\).</li>
+            <li>Calcula \(\bar{x}\) y \(s\) en la muestra <code>sesion_09_muestra.csv</code> (\(n=30\)) y tipifica \(\bar{x}\) respecto a la distribución muestral del TCL.</li>
+            <li><strong>Verificación empírica del TCL:</strong> compara la predicción normal con la proporción observada al extraer \(2\,000\) muestras aleatorias de tamaño \(n=30\) sin reemplazo (\(0.1550\)).</li>
+          </ol>
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem;">
+            <button class="btn btn-main" id="btn-practice-load">▶ Cargar Ficha 9 y Lanzar 2.000 Muestras en el Simulador</button>
+            <button class="btn btn-secondary" id="btn-practice-sample">📍 Tipificar \(\bar{x}=57.42\) en el Convertidor</button>
+          </div>
+        </div>
+
+        <article class="theory-step">
+          <div class="step-num">a</div>
+          <div class="step-body">
+            <h2>Parámetros de la población real (\(N = 10\,000\)) y forma</h2>
+            <p>En las \(10\,000\) jornadas de <code>sesion_09_poblacion.csv</code> (valores entre \(0.007\) y \(418.60\) unidades, mediana \(= 34.74\)):</p>
+            <div class="math-box">
+              \[ \mu = 50.214\text{ unidades}, \qquad \sigma = 49.869\text{ unidades}, \qquad \text{Asimetría } \gamma_1 = +1.86 \]
+            </div>
+            <p>Como \(\mu \approx \sigma\), todos los datos son \(\ge 0\) y tiene una cola derecha muy larga (distribución exponencial), <strong>la demanda diaria individual NO es normal</strong> (una normal simétrica daría valores negativos imposibles).</p>
+          </div>
+        </article>
+
+        <article class="theory-step">
+          <div class="step-num">b</div>
+          <div class="step-body">
+            <h2>Error estándar y probabilidades \(P(\bar{X} &gt; 60)\) y \(P(S_{30} &gt; 1800)\) por TCL</h2>
+            <p>Por el Teorema Central del Límite con \(n = 30\), \(\bar{X} \approx N\!\left(50.214,\; \frac{49.869}{\sqrt{30}}\right)\):</p>
+            <div class="math-box highlight">
+              \[ SE(\bar{X}) = \frac{\sigma}{\sqrt{n}} = \frac{49.869}{\sqrt{30}} = 9.105\text{ unidades} \]
+              \[ P(\bar{X} &gt; 60) = P\!\left(Z &gt; \frac{60 - 50.214}{9.105}\right) = P(Z &gt; 1.075) = 1 - \Phi(1.075) = 0.1412 \;(14.12\%) \]
+            </div>
+            <p>Para la suma total de 30 días \(S_{30} = \sum_{i=1}^{30} X_i = 30\bar{X}\), se cumple la equivalencia exacta de sucesos:</p>
+            <div class="math-box">
+              \[ S_{30} &gt; 1800 \iff 30\bar{X} &gt; 1800 \iff \bar{X} &gt; 60 \implies P(S_{30} &gt; 1800) = 0.1412 \;(14.12\%) \]
+            </div>
+          </div>
+        </article>
+
+        <article class="theory-step">
+          <div class="step-num">c</div>
+          <div class="step-body">
+            <h2>Estadísticos de la muestra oficial (\(n = 30\)) y tipificación</h2>
+            <p>En <code>sesion_09_muestra.csv</code> (\(n=30\)) obtenemos \(\bar{x} = 57.417\) y cuasidesviación típica \(s = 49.625\). Al tipificar \(\bar{x}\) en la distribución muestral del TCL:</p>
+            <div class="math-box highlight">
+              \[ z_{\text{muestra}} = \frac{\bar{x} - \mu}{\sigma / \sqrt{30}} = \frac{57.417 - 50.214}{9.105} = +0.791 \]
+            </div>
+            <p>La media de nuestra muestra está a solo \(+0.791\) errores estándar por encima de \(\mu\) (totalmente habitual dentro del rango central \([-1.96, +1.96]\)).</p>
+          </div>
+        </article>
+
+        <article class="theory-step">
+          <div class="step-num">d</div>
+          <div class="step-body">
+            <h2>Verificación empírica con 2.000 muestras sin reemplazo</h2>
+            <div class="final-banner">
+              <div class="final-banner-label">Contraste Empírico vs Teorema Central del Límite</div>
+              <div class="final-banner-num">Predicción Normal TCL: \(14.12\%\) · Proporción empírica (2.000 muestras): \(15.50\%\)</div>
+              <div class="final-banner-sub">A pesar de partir de una población exponencial muy asimétrica, con solo \(n=30\) la aproximación normal acierta con un margen de apenas \(\sim 1.4\) puntos porcentuales (la pequeña diferencia proviene de la asimetría residual \(\gamma_1/\sqrt{30} \approx 0.34\)).</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTAÑA 3: TEORÍA Y EXPLORADOR Z ~ N(0,1)
+         ========================================== -->
+    <section id="view-theory" class="view">
+      <div class="theory-container">
+        <div class="theory-callout">
+          <strong>Idea central de la Sesión 9:</strong> aunque los datos individuales \(X_i\) sean muy asimétricos o discretos, al <strong>promediar o sumar \(n\) observaciones independientes</strong> los valores extremos se compensan y la distribución de \(\bar{X}\) (y de \(S_n\)) converge a una campana Normal.
+        </div>
+
+        <article class="theory-step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h2>La Normal Tipificada \(Z \sim N(0, 1)\) y reglas de simetría</h2>
+            <p>Cualquier variable normal \(Y \sim N(\mu_Y, \sigma_Y)\) se convierte en estándar restando su media y dividiendo por su desviación típica. La tabla da \(\Phi(z) = P(Z \le z)\):</p>
+            <div class="math-box highlight">
+              \[ P(Z \le z) = \Phi(z), \qquad P(Z &gt; z) = 1 - \Phi(z), \qquad \Phi(-z) = 1 - \Phi(z) \]
+              \[ P(a \le Z \le b) = \Phi(b) - \Phi(a), \qquad P(|Z| \le z) = 2\Phi(z) - 1 \]
+            </div>
+            <p class="note-muted">Explorador interactivo de la campana estándar \(Z \sim N(0,1)\) (sustituye a la tabla en papel):</p>
+            <div class="k-explorer">
+              <div class="k-explorer-top">
+                <label for="explorer-z">Valor tipificado (<strong>\(z\)</strong>):</label>
+                <input type="range" id="explorer-z" min="-3.2" max="3.2" step="0.01" value="1.08">
+                <span class="param-val" id="explorer-z-val">z = 1.08</span>
+              </div>
+              <div class="k-explorer-result" id="explorer-z-result"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="theory-step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h2>Teorema Central del Límite (para la Media \(\bar{X}\) y para la Suma \(S_n\))</h2>
+            <p>Si \(X_1, \dots, X_n\) son i.i.d. con media \(\mu\) y varianza finita \(\sigma^2 &lt; \infty\), entonces para \(n\) suficientemente grande (regla práctica \(n \ge 30\)):</p>
+            <div class="math-box highlight">
+              \[ \textbf{Media muestral:}\quad \bar{X} = \frac{1}{n}\sum_{i=1}^n X_i \;\approx\; N\!\left(\mu,\; \frac{\sigma}{\sqrt{n}}\right) \implies Z = \frac{\bar{X} - \mu}{\sigma / \sqrt{n}} \xrightarrow{d} N(0,1) \]
+              \[ \textbf{Suma muestral:}\quad S_n = \sum_{i=1}^n X_i \;\approx\; N\!\left(n\mu,\; \sigma\sqrt{n}\right) \implies Z = \frac{S_n - n\mu}{\sigma\sqrt{n}} \xrightarrow{d} N(0,1) \]
+            </div>
+            <p><strong>¡Cuidado con \(\sqrt{n}\) en el examen!</strong> En el promedio \(\bar{X}\) la incertidumbre <em>se divide</em> entre \(\sqrt{n}\) (\(\sigma/\sqrt{n}\)); en el acumulado total \(S_n\) la incertidumbre <em>se multiplica</em> por \(\sqrt{n}\) (\(\sigma\sqrt{n}\)).</p>
+          </div>
+        </article>
+
+        <article class="theory-step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h2>Corrección por Población Finita (Muestreo sin reemplazo)</h2>
+            <p>Cuando extraemos \(n\) elementos <strong>sin reemplazo</strong> de una población finita de tamaño \(N\), la varianza exacta de \(\bar{X}\) se reduce por el factor \(\frac{N-n}{N-1}\):</p>
+            <div class="math-box">
+              \[ SE_{\text{sin reemplazo}}(\bar{X}) = \frac{\sigma}{\sqrt{n}}\sqrt{\frac{N - n}{N - 1}} \]
+            </div>
+            <ul class="clean-list">
+              <li>Si la fracción de muestreo \(f = n/N &lt; 0.05\) (por ejemplo \(30 / 10\,000 = 0.003\)), el factor vale \(\sqrt{9970/9999} = 0.9985 \approx 1\) y puede omitirse.</li>
+              <li>Si muestras una fracción grande de la población (por ejemplo \(n=300\) de \(N=600\)), el factor reduce notablemente el error estándar.</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTAÑA 4: POBLACIÓN vs MUESTRA (DATOS CSV)
+         ========================================== -->
+    <section id="view-data" class="view">
+      <div class="data-intro-card">
+        <div>
+          <h2>Población real (\(N=10\,000\)) y Muestra oficial (\(n=30\))</h2>
+          <p>
+            Los \(10\,000\) registros exactos de <code>sesion_09_poblacion.csv</code> están integrados en este aplicativo para que puedas extraer muestras reales y descargar ambos CSV.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+          <button class="btn btn-main" id="btn-download-sample">⬇ Descargar sesion_09_muestra.csv (n=30)</button>
+          <button class="btn btn-secondary" id="btn-download-pop">⬇ Descargar sesion_09_poblacion.csv (N=10.000)</button>
+        </div>
+      </div>
+
+      <div class="table-card" style="margin-bottom:1.3rem;">
+        <h3>Cuadro comparativo completo de la Ficha 9</h3>
+        <table class="freq-table">
+          <thead>
+            <tr>
+              <th>Magnitud</th>
+              <th>Población Real (N=10.000)</th>
+              <th>Muestra Oficial (n=30)</th>
+              <th>Distribución de \(\bar{X}\) (TCL, n=30)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Centro (Media)</strong></td><td>\(\mu = 50.214\)</td><td>\(\bar{x} = 57.417\)</td><td>\(\operatorname{E}[\bar{X}] = 50.214\)</td></tr>
+            <tr><td><strong>Dispersión</strong></td><td>\(\sigma = 49.869\) (individual)</td><td>\(s = 49.625\) (individual)</td><td>\(SE(\bar{X}) = \sigma/\sqrt{30} = 9.105\)</td></tr>
+            <tr><td><strong>Forma de la distribución</strong></td><td>Exponencial muy asimétrica (\(\gamma_1=1.86\))</td><td>Asimétrica (rango \(0.62\) a \(191.18\))</td><td>Aproximadamente Normal (\(\gamma_1 \approx 0.34\))</td></tr>
+            <tr class="row-highlight"><td><strong>\(P(\bar{X} &gt; 60) = P(S_{30} &gt; 1800)\)</strong></td><td>— (para \(X_i\) indiv.: \(29.93\%\))</td><td>\(\bar{x}=57.42 \le 60\) (\(z=+0.791\))</td><td><strong>TCL: 14.12 %</strong> · Empírico (2.000 m.): <strong>15.50 %</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-card">
+        <h3>Los 30 registros exactos de <code>sesion_09_muestra.csv</code></h3>
+        <p class="chart-sub" style="margin-bottom:0.75rem;">Las filas resaltadas superan \(X_i &gt; 60\) unidades individuales (observa cómo 10 de los 30 días superan 60 individualmente, pero el promedio de los 30 días es \(\bar{x} = 57.417\)).</p>
+        <div style="max-height:380px;overflow-y:auto;">
+          <table class="freq-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>id_pob (1–10.000)</th>
+                <th>demanda \(X_i\) (unidades)</th>
+                <th>Desviación \(X_i - \mu\)</th>
+                <th>¿\(X_i &gt; 60\)?</th>
+              </tr>
+            </thead>
+            <tbody id="sample-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PESTAÑA 5: QUIZ DE REPASO
+         ========================================== -->
+    <section id="view-quiz" class="view">
+      <div class="quiz-container">
+        <div class="quiz-header">
+          <div>
+            <h2>Repaso tipo examen (Sesión 9 · Normal Tipificada y TCL)</h2>
+            <p>Comprueba tu dominio de la tipificación \(Z\), error estándar \(\sigma/\sqrt{n}\), suma \(S_n\) y alcance del TCL.</p>
+          </div>
+          <div class="quiz-score-pill" id="quiz-score">Puntuación: 0 / 6</div>
+        </div>
+        <div id="quiz-list"></div>
+        <div class="quiz-actions">
+          <button class="btn btn-secondary" id="btn-quiz-reset">Reiniciar cuestionario</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="population_data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
