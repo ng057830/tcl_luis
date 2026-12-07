@@ -1,15 +1,13 @@
 /* ============================================================
    NORMAL TIPIFICADA Y TEOREMA CENTRAL DEL LÍMITE — SESIÓN 9
-   Lógica interactiva (muestreo real sin reemplazo de N=10.000)
+   Lógica interactiva: registro completo de muestras + inspector + CSV
    ============================================================ */
 
-// Parámetros exactos de POP_DATA (sesion_09_poblacion.csv, N=10.000)
 const N_POP = POP_DATA.length; // 10000
 const FICHA9_MU = POP_DATA.reduce((a, b) => a + b, 0) / N_POP; // 50.214244
 const FICHA9_SIGMA = Math.sqrt(POP_DATA.reduce((acc, v) => acc + (v - FICHA9_MU) ** 2, 0) / N_POP); // 49.869095
 const FICHA9_SAMPLE_MEAN = SAMPLE_DATA.reduce((a, r) => a + r[1], 0) / SAMPLE_DATA.length; // 57.416967
 
-// Histograma precalculado de la población Ficha 9 (0..260, paso 10)
 const FICHA9_HIST = (() => {
   const step = 10, maxX = 260, nBins = maxX / step;
   const counts = new Array(nBins).fill(0);
@@ -31,14 +29,14 @@ const POP_MODELS = {
   uniform: {
     name: 'Uniforme Plana U(0, 100)',
     mu: 50.0,
-    sigma: 100 / Math.sqrt(12), // 28.8675
+    sigma: 100 / Math.sqrt(12),
     finiteN: null,
     xMaxPop: 110
   },
   bimodal: {
     name: 'Bimodal Extrema (picos en 20 y 80)',
     mu: 50.0,
-    sigma: Math.sqrt(900 + 64), // sqrt(30^2 + 8^2) = 31.0483
+    sigma: Math.sqrt(900 + 64),
     finiteN: null,
     xMaxPop: 110
   }
@@ -50,12 +48,11 @@ const state = {
   stat: 'mean',     // 'mean' | 'sum' | 'z'
   useFpc: false,
   op: 'gt',         // 'gt' | 'lt' | 'between'
-  // Guardamos los umbrales siempre en escala de MEDIA X_bar para sincronizar X_bar <-> S_n <-> Z sin perder precisión
   c1Mean: 60.0,
   c2Mean: 65.0,
   showFichaMark: true,
-  sampleMeans: [],  // lista de M medias muestrales simuladas
-  lastSample: SAMPLE_DATA.map(r => r[1]), // arranca mostrando la muestra oficial n=30 de Ficha 9
+  samples: [],      // Array de objetos { id, n, values, popIds, sum, mean, sd }
+  selectedIdx: -1,  // Índice en state.samples de la muestra actualmente inspeccionada
   animTimer: null
 };
 
@@ -88,12 +85,12 @@ function getCltParams() {
   const seMean = (pop.sigma / Math.sqrt(state.n)) * fpc;
 
   if (state.stat === 'mean') {
-    return { center: pop.mu, spread: seMean, symbol: 'X̄', unit: ' u.', fpc, seMean, pop };
+    return { center: pop.mu, spread: seMean, symbol: 'X̄', fpc, seMean, pop };
   }
   if (state.stat === 'sum') {
-    return { center: state.n * pop.mu, spread: state.n * seMean, symbol: `S_${state.n}`, unit: ' u.', fpc, seMean, pop };
+    return { center: state.n * pop.mu, spread: state.n * seMean, symbol: `S_${state.n}`, fpc, seMean, pop };
   }
-  return { center: 0, spread: 1, symbol: 'Z', unit: '', fpc, seMean, pop };
+  return { center: 0, spread: 1, symbol: 'Z', fpc, seMean, pop };
 }
 
 function meanToStat(xbar) {
@@ -110,53 +107,57 @@ function statToMean(val) {
   return pop.mu + val * seMean;
 }
 
-/* ---------- Extracción de muestras reales ---------- */
-function drawOneSample(n) {
+/* ---------- Extracción de muestras reales con detalle completo ---------- */
+function drawSampleRecord(id, n) {
+  const values = new Array(n);
+  let popIds = null;
+
   if (state.popKey === 'ficha9') {
-    // Muestreo aleatorio simple SIN reemplazo sobre los 10.000 registros exactos de sesion_09_poblacion.csv (Fisher-Yates parcial)
-    const chosen = new Array(n);
+    popIds = new Array(n);
     const used = new Set();
     let count = 0;
     while (count < n) {
       const idx = Math.floor(Math.random() * N_POP);
       if (!used.has(idx)) {
         used.add(idx);
-        chosen[count++] = POP_DATA[idx];
+        popIds[count] = idx + 1; // id_pob 1..10000
+        values[count] = POP_DATA[idx];
+        count++;
       }
     }
-    return chosen;
+  } else if (state.popKey === 'uniform') {
+    for (let i = 0; i < n; i++) values[i] = Number((Math.random() * 100).toFixed(3));
+  } else {
+    for (let i = 0; i < n; i++) {
+      values[i] = Number((Math.random() < 0.5 ? randNormal(20, 8) : randNormal(80, 8)).toFixed(3));
+    }
   }
-  if (state.popKey === 'uniform') {
-    const arr = new Array(n);
-    for (let i = 0; i < n; i++) arr[i] = Math.random() * 100;
-    return arr;
-  }
-  // Bimodal: mezcla 50% N(20, 8) y 50% N(80, 8)
-  const arr = new Array(n);
-  for (let i = 0; i < n; i++) {
-    arr[i] = Math.random() < 0.5 ? randNormal(20, 8) : randNormal(80, 8);
-  }
-  return arr;
+
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += values[i];
+  const mean = sum / n;
+  let sq = 0;
+  for (let i = 0; i < n; i++) sq += (values[i] - mean) ** 2;
+  const sd = n > 1 ? Math.sqrt(sq / (n - 1)) : 0;
+
+  return { id, n, values, popIds, sum, mean, sd };
 }
 
 function runSimulationBatch(M, resetFirst = false) {
-  if (resetFirst) state.sampleMeans = [];
-  let last = state.lastSample;
+  if (resetFirst) state.samples = [];
+  const baseId = state.samples.length;
   for (let m = 0; m < M; m++) {
-    last = drawOneSample(state.n);
-    let sum = 0;
-    for (let i = 0; i < last.length; i++) sum += last[i];
-    state.sampleMeans.push(sum / last.length);
+    state.samples.push(drawSampleRecord(baseId + m + 1, state.n));
   }
-  state.lastSample = last;
-  updateAll();
+  state.selectedIdx = state.samples.length - 1;
+  updateAll(true);
 }
 
 function stopAnimation() {
   if (state.animTimer) {
     clearInterval(state.animTimer);
     state.animTimer = null;
-    document.getElementById('btn-animate').textContent = '🎬 Animar en vivo';
+    document.getElementById('btn-animate').textContent = '🎬 Animar una a una';
   }
 }
 
@@ -167,9 +168,9 @@ function toggleAnimation() {
   }
   document.getElementById('btn-animate').textContent = '⏸ Pausar animación';
   state.animTimer = setInterval(() => {
-    runSimulationBatch(5, false);
-    if (state.sampleMeans.length >= 3000) stopAnimation();
-  }, 75);
+    runSimulationBatch(1, false);
+    if (state.samples.length >= 200) stopAnimation();
+  }, 150);
 }
 
 /* ---------- KaTeX ---------- */
@@ -207,11 +208,10 @@ function meetsConditionMean(xbar) {
   return xbar >= lo && xbar <= hi;
 }
 
-function updateAll() {
+function updateAll(rebuildLogTable = true) {
   const clt = getCltParams();
   const { center, spread, symbol, seMean, pop } = clt;
 
-  // Etiquetas superiores
   document.getElementById('val-n').textContent = `n = ${state.n}`;
   document.querySelectorAll('.mini-pill').forEach(b => {
     b.classList.toggle('active', parseInt(b.dataset.n, 10) === state.n);
@@ -263,25 +263,31 @@ function updateAll() {
   document.getElementById('theo-se').textContent = state.stat === 'z' ? '1.000' : spread.toFixed(3);
 
   // Tarjeta 2: Simulación empírica de M muestras
-  const M = state.sampleMeans.length;
+  const M = state.samples.length;
   document.getElementById('sim-m-count').textContent = M.toLocaleString('es-ES');
+  const exportBtn1 = document.getElementById('btn-export-sim-csv');
+  const exportBtn2 = document.getElementById('btn-export-sim-csv-2');
+  exportBtn1.disabled = M === 0;
+  exportBtn2.disabled = M === 0;
+  exportBtn1.textContent = `⬇ Descargar CSV de simulación (${M})`;
+  exportBtn2.textContent = M > 0 ? `⬇ Descargar CSV con las ${M} muestras y sus medias` : '⬇ Generar y Descargar CSV de Resultados';
+
   if (M === 0) {
     document.getElementById('sim-prob').textContent = '—';
-    document.getElementById('sim-desc').textContent = 'Pulsa «+200 Muestras» o «Simular 2.000 Muestras»';
+    document.getElementById('sim-desc').textContent = 'Pulsa «+1 Muestra» o «Simular 200 Muestras»';
     document.getElementById('sim-mean-of-means').textContent = '—';
     document.getElementById('sim-sd-of-means').textContent = '—';
   } else {
-    const statVals = state.sampleMeans.map(meanToStat);
-    const hits = state.sampleMeans.filter(meetsConditionMean).length;
+    const statVals = state.samples.map(s => meanToStat(s.mean));
+    const hits = state.samples.filter(s => meetsConditionMean(s.mean)).length;
     const empMean = statVals.reduce((a, b) => a + b, 0) / M;
     const empSd = M > 1 ? Math.sqrt(statVals.reduce((acc, v) => acc + (v - empMean) ** 2, 0) / (M - 1)) : 0;
     document.getElementById('sim-prob').textContent = `${((hits / M) * 100).toFixed(2)} %`;
-    document.getElementById('sim-desc').textContent = `${hits} de ${M} muestras cumplen el evento (error vs TCL: ${(Math.abs(hits / M - probTheo) * 100).toFixed(2)} pp)`;
+    document.getElementById('sim-desc').textContent = `${hits} de ${M} muestras cumplen el evento (dif. vs TCL: ${(Math.abs(hits / M - probTheo) * 100).toFixed(2)} pp)`;
     document.getElementById('sim-mean-of-means').textContent = empMean.toFixed(state.stat === 'z' ? 3 : 2);
     document.getElementById('sim-sd-of-means').textContent = M > 1 ? empSd.toFixed(3) : '—';
   }
 
-  // Títulos dinámicos
   const titles = {
     mean: `2. Distribución Muestral de la Media X̄ (n = ${state.n})`,
     sum: `2. Distribución Muestral de la Suma S_${state.n} (n = ${state.n})`,
@@ -290,11 +296,161 @@ function updateAll() {
   document.getElementById('clt-chart-title').textContent = titles[state.stat];
 
   updateConverter();
+  renderInspectorAndLog(clt, rebuildLogTable);
   renderPopulationSVG(pop);
   renderCltSVG(clt);
 }
 
-/* ---------- Gráfico 1: Población original X + última muestra extraída ---------- */
+/* ---------- Inspector detallado de una muestra + Tabla de las M muestras ---------- */
+function renderInspectorAndLog(clt, rebuildTable = true) {
+  const M = state.samples.length;
+  const badge = document.getElementById('log-total-badge');
+  badge.textContent = M === 1 ? '1 muestra simulada' : `${M.toLocaleString('es-ES')} muestras simuladas`;
+
+  const prevBtn = document.getElementById('btn-prev-sample');
+  const nextBtn = document.getElementById('btn-next-sample');
+  const inspector = document.getElementById('sample-inspector');
+  const tableWrap = document.getElementById('sim-table-wrap');
+  const tbody = document.getElementById('sim-log-tbody');
+
+  if (M === 0) {
+    prevBtn.disabled = true;
+    nextBtn.disabled = true;
+    tableWrap.hidden = true;
+    tbody.innerHTML = '';
+    inspector.innerHTML =
+      `<div class="inspector-empty">Todavía no has simulado muestras. Pulsa <strong>«+1 Muestra»</strong> o <strong>«Simular 200 Muestras»</strong> arriba para ver cómo salió cada muestra, todos sus valores extraídos y el cálculo exacto de su media.</div>`;
+    return;
+  }
+
+  if (state.selectedIdx < 0 || state.selectedIdx >= M) state.selectedIdx = M - 1;
+  prevBtn.disabled = state.selectedIdx <= 0;
+  nextBtn.disabled = state.selectedIdx >= M - 1;
+
+  const sel = state.samples[state.selectedIdx];
+  const zSel = (sel.mean - clt.pop.mu) / clt.seMean;
+  const hitSel = meetsConditionMean(sel.mean);
+
+  const chipsHtml = sel.values.map((v, i) => {
+    const idTag = sel.popIds ? ` <span class="chip-idx" title="id_pob=${sel.popIds[i]}">[id:${sel.popIds[i]}]</span>` : '';
+    return `<span class="val-chip"><span class="chip-idx">x<sub>${i + 1}</sub>=</span><strong>${v.toFixed(2)}</strong>${idTag}</span>`;
+  }).join('');
+
+  const previewSumTerms = sel.values.length <= 6
+    ? sel.values.map(v => v.toFixed(2)).join(' + ')
+    : `${sel.values.slice(0, 4).map(v => v.toFixed(2)).join(' + ')} + … + ${sel.values[sel.values.length - 1].toFixed(2)}`;
+
+  inspector.innerHTML = `
+    <div class="inspector-top">
+      <div class="inspector-title">
+        🔎 Detalle de la Muestra <strong>#${sel.id}</strong> (de ${M}) · Tamaño <strong>n = ${sel.n}</strong>
+      </div>
+      <div>
+        <span class="badge-hit ${hitSel ? 'yes' : 'no'}">${hitSel ? '✓ Cumple el evento' : 'No cumple el evento'}</span>
+      </div>
+    </div>
+    <div class="inspector-formula">
+      <strong>Cálculo verificado de su media:</strong> &nbsp;
+      x̄<sub>#${sel.id}</sub> = (${previewSumTerms}) / ${sel.n} = <strong>${sel.sum.toFixed(3)}</strong> / ${sel.n} =
+      <strong class="mean-pill">x̄ = ${sel.mean.toFixed(3)}</strong>
+      &nbsp;|&nbsp; Desv. muestral <strong>s = ${sel.sd.toFixed(3)}</strong>
+      &nbsp;|&nbsp; Tipificado <strong>z = ${zSel >= 0 ? '+' : ''}${zSel.toFixed(3)}</strong>
+    </div>
+    <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.3rem;">
+      Los <strong>${sel.n} valores individuales</strong> que salieron en la Muestra #${sel.id} (dibujados en naranja en el Gráfico 1):
+    </div>
+    <div class="chips-wrap">${chipsHtml}</div>
+  `;
+
+  tableWrap.hidden = false;
+  if (rebuildTable) {
+    const rowsHtml = new Array(M);
+    for (let idx = 0; idx < M; idx++) {
+      const s = state.samples[idx];
+      const z = (s.mean - clt.pop.mu) / clt.seMean;
+      const hit = meetsConditionMean(s.mean);
+      const valsText = s.values.length <= 12
+        ? s.values.map(v => v.toFixed(2)).join(', ')
+        : s.values.slice(0, 8).map(v => v.toFixed(2)).join(', ') + `, … (${s.n} datos; clic para ver todos)`;
+      rowsHtml[idx] = `<tr data-sidx="${idx}" class="${idx === state.selectedIdx ? 'selected-sample-row' : ''}">
+        <td><strong>#${s.id}</strong></td>
+        <td>${s.n}</td>
+        <td class="values-preview">${valsText}</td>
+        <td>${s.sum.toFixed(2)}</td>
+        <td class="mean-cell">${s.mean.toFixed(3)}</td>
+        <td>${s.sd.toFixed(2)}</td>
+        <td>${z >= 0 ? '+' : ''}${z.toFixed(3)}</td>
+        <td><span class="badge-hit ${hit ? 'yes' : 'no'}">${hit ? 'Sí' : 'No'}</span></td>
+      </tr>`;
+    }
+    tbody.innerHTML = rowsHtml.join('');
+    // Desplazar suavemente a la fila seleccionada si es la última recién creada
+    const activeRow = tbody.querySelector('tr.selected-sample-row');
+    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+  } else {
+    tbody.querySelectorAll('tr.selected-sample-row').forEach(r => r.classList.remove('selected-sample-row'));
+    const row = tbody.querySelector(`tr[data-sidx="${state.selectedIdx}"]`);
+    if (row) {
+      row.classList.add('selected-sample-row');
+      row.scrollIntoView({ block: 'nearest' });
+    }
+  }
+}
+
+/* ---------- Exportación CSV de todas las muestras simuladas ---------- */
+function exportSimulatedSamplesCSV() {
+  const M = state.samples.length;
+  if (M === 0) return;
+  const clt = getCltParams();
+  const n = state.samples[0].n;
+  const hasIds = Boolean(state.samples[0].popIds);
+
+  const xCols = [];
+  for (let i = 1; i <= n; i++) xCols.push(`x_${i}`);
+  const idCols = [];
+  if (hasIds) {
+    for (let i = 1; i <= n; i++) idCols.push(`id_pob_${i}`);
+  }
+
+  const header = [
+    'muestra_num',
+    'poblacion',
+    'tamano_n',
+    'suma_Sn',
+    'media_xbar',
+    'desv_muestral_s',
+    'z_tipificado',
+    'cumple_evento',
+    ...xCols,
+    ...idCols
+  ].join(',');
+
+  const lines = [header];
+  for (let idx = 0; idx < M; idx++) {
+    const s = state.samples[idx];
+    const z = (s.mean - clt.pop.mu) / clt.seMean;
+    const hit = meetsConditionMean(s.mean) ? 1 : 0;
+    const row = [
+      s.id,
+      state.popKey,
+      s.n,
+      s.sum.toFixed(3),
+      s.mean.toFixed(4),
+      s.sd.toFixed(4),
+      z.toFixed(4),
+      hit,
+      ...s.values.map(v => v.toFixed(3)),
+      ...(hasIds ? s.popIds : [])
+    ];
+    lines.push(row.join(','));
+  }
+
+  // Incluir BOM UTF-8 (\uFEFF) para apertura directa y limpia en Excel
+  const csvContent = '\uFEFF' + lines.join('\n') + '\n';
+  downloadCSV(`resultados_tcl_${M}_muestras_n${n}.csv`, csvContent);
+}
+
+/* ---------- Gráfico 1: Población original X + muestra inspeccionada ---------- */
 function renderPopulationSVG(pop) {
   const W = 520, H = 235, padL = 44, padR = 18, padT = 16, padB = 32;
   const plotW = W - padL - padR, plotH = H - padT - padB;
@@ -308,9 +464,8 @@ function renderPopulationSVG(pop) {
   const sx = x => padL + ((x - xMin) / (xMax - xMin)) * plotW;
   const sy = y => padT + plotH - (y / yMax) * plotH;
 
-  const parts = [`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Población original y última muestra">`];
+  const parts = [`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Población original y muestra inspeccionada">`];
 
-  // Fondo población X
   if (state.popKey === 'ficha9') {
     FICHA9_HIST.dens.forEach((d, i) => {
       const bx0 = FICHA9_HIST.start + i * FICHA9_HIST.step;
@@ -334,25 +489,28 @@ function renderPopulationSVG(pop) {
     parts.push(`<polygon points="${poly}" fill="#94A3B8" opacity="0.32" stroke="#64748B" stroke-width="1.5"/>`);
   }
 
-  // Línea vertical de media poblacional mu
+  // Media poblacional mu
   parts.push(`<line x1="${sx(pop.mu).toFixed(1)}" y1="${padT}" x2="${sx(pop.mu).toFixed(1)}" y2="${sy(0)}" stroke="#64748B" stroke-dasharray="4 3" stroke-width="1.4"/>`);
   parts.push(`<text x="${(sx(pop.mu) + 4).toFixed(1)}" y="${padT + 11}" font-size="10.5" fill="#475569" font-weight="700">μ = ${pop.mu.toFixed(1)}</text>`);
 
-  // Puntos de la última muestra individual extraída (alfombra rug plot)
-  if (state.lastSample && state.lastSample.length) {
-    const sub = state.lastSample.slice(0, 80); // mostrar hasta 80 puntos individuales nítidos
-    sub.forEach(v => {
+  // Mostrar la muestra actualmente seleccionada en state.samples (o la oficial de Ficha 9 si aún M=0)
+  const activeSample = (state.samples.length > 0 && state.selectedIdx >= 0)
+    ? state.samples[state.selectedIdx]
+    : (state.popKey === 'ficha9' && state.n === 30 ? { id: 'Ficha 9', values: SAMPLE_DATA.map(r => r[1]), mean: FICHA9_SAMPLE_MEAN } : null);
+
+  if (activeSample && activeSample.values.length) {
+    activeSample.values.forEach((v, idx) => {
       const vc = Math.max(xMin, Math.min(xMax, v));
-      parts.push(`<circle cx="${sx(vc).toFixed(1)}" cy="${(sy(0) - 7).toFixed(1)}" r="3.4" fill="#D97706" opacity="0.78"/>`);
+      const jitterY = sy(0) - 6 - (idx % 3) * 4.5;
+      parts.push(`<circle cx="${sx(vc).toFixed(1)}" cy="${jitterY.toFixed(1)}" r="3.4" fill="#D97706" opacity="0.84"/>`);
     });
-    const lMean = state.lastSample.reduce((a, b) => a + b, 0) / state.lastSample.length;
-    const xm = sx(Math.max(xMin, Math.min(xMax, lMean)));
-    parts.push(`<line x1="${xm.toFixed(1)}" y1="${padT + 18}" x2="${xm.toFixed(1)}" y2="${sy(0)}" stroke="#6D28D9" stroke-width="2.1"/>`);
-    parts.push(`<circle cx="${xm.toFixed(1)}" cy="${(padT + 20).toFixed(1)}" r="4.2" fill="#6D28D9"/>`);
-    parts.push(`<text x="${(xm + 5).toFixed(1)}" y="${padT + 24}" font-size="10.5" fill="#6D28D9" font-weight="700">x̄ = ${lMean.toFixed(1)}</text>`);
+    const xm = sx(Math.max(xMin, Math.min(xMax, activeSample.mean)));
+    const labelTag = typeof activeSample.id === 'number' ? `x̄_#${activeSample.id} = ${activeSample.mean.toFixed(2)}` : `x̄ (Ficha 9) = ${activeSample.mean.toFixed(2)}`;
+    parts.push(`<line x1="${xm.toFixed(1)}" y1="${padT + 18}" x2="${xm.toFixed(1)}" y2="${sy(0)}" stroke="#6D28D9" stroke-width="2.2"/>`);
+    parts.push(`<circle cx="${xm.toFixed(1)}" cy="${(padT + 20).toFixed(1)}" r="4.3" fill="#6D28D9"/>`);
+    parts.push(`<text x="${(xm + 5).toFixed(1)}" y="${padT + 24}" font-size="10.5" fill="#6D28D9" font-weight="700">${labelTag}</text>`);
   }
 
-  // Eje X
   parts.push(`<line x1="${padL}" y1="${sy(0)}" x2="${W - padR}" y2="${sy(0)}" stroke="#1C1B18" stroke-width="1.2"/>`);
   const ticks = 5;
   for (let i = 0; i <= ticks; i++) {
@@ -365,7 +523,7 @@ function renderPopulationSVG(pop) {
   document.getElementById('pop-svg-wrap').innerHTML = parts.join('');
 }
 
-/* ---------- Gráfico 2: Distribución muestral de X_bar / S_n / Z (Campana TCL + M muestras) ---------- */
+/* ---------- Gráfico 2: Distribución muestral de X_bar / S_n / Z ---------- */
 function renderCltSVG(clt) {
   const W = 520, H = 235, padL = 46, padR = 18, padT = 16, padB = 32;
   const plotW = W - padL - padR, plotH = H - padT - padB;
@@ -380,27 +538,50 @@ function renderCltSVG(clt) {
 
   const parts = [`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribución muestral y campana del TCL">`];
 
-  // Histograma empírico de las M muestras simuladas
-  if (state.sampleMeans.length >= 10) {
+  const M = state.samples.length;
+  if (M >= 1) {
     const bins = 24;
     const bw = (xMax - xMin) / bins;
     const counts = new Array(bins).fill(0);
-    const statVals = state.sampleMeans.map(meanToStat);
-    statVals.forEach(v => {
-      const idx = Math.floor((v - xMin) / bw);
-      if (idx >= 0 && idx < bins) counts[idx]++;
-    });
-    const M = statVals.length;
-    counts.forEach((cnt, i) => {
-      if (cnt === 0) return;
-      const dens = cnt / (M * bw);
-      const x0 = sx(xMin + i * bw), x1 = sx(xMin + (i + 1) * bw);
-      const y0 = sy(Math.min(yMax, dens)), bh = sy(0) - y0;
-      parts.push(`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(0, x1 - x0 - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(59,109,17,0.20)" stroke="#3B6D11" stroke-width="1.2"/>`);
-    });
+    const statVals = state.samples.map(s => meanToStat(s.mean));
+
+    if (M >= 5) {
+      statVals.forEach(v => {
+        const idx = Math.floor((v - xMin) / bw);
+        if (idx >= 0 && idx < bins) counts[idx]++;
+      });
+      counts.forEach((cnt, i) => {
+        if (cnt === 0) return;
+        const dens = cnt / (M * bw);
+        const x0 = sx(xMin + i * bw), x1 = sx(xMin + (i + 1) * bw);
+        const y0 = sy(Math.min(yMax, dens)), bh = sy(0) - y0;
+        parts.push(`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(0, x1 - x0 - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(59,109,17,0.20)" stroke="#3B6D11" stroke-width="1.2"/>`);
+      });
+    }
+
+    // Si hay pocas muestras (<= 60), mostrar también cada media individual como punto verde sobre el eje
+    if (M <= 60) {
+      statVals.forEach((v, i) => {
+        if (v < xMin || v > xMax) return;
+        const isSel = i === state.selectedIdx;
+        parts.push(`<circle cx="${sx(v).toFixed(1)}" cy="${(sy(0) - 6).toFixed(1)}" r="${isSel ? 5.0 : 3.3}" fill="${isSel ? '#D97706' : '#3B6D11'}" opacity="${isSel ? '1' : '0.78'}"/>`);
+      });
+    }
+
+    // Línea naranja vertical marcando exactamente dónde cayó la media de la muestra inspeccionada #k
+    if (state.selectedIdx >= 0 && state.selectedIdx < M) {
+      const selS = state.samples[state.selectedIdx];
+      const vSel = meanToStat(selS.mean);
+      if (vSel >= xMin && vSel <= xMax) {
+        const xs = sx(vSel);
+        parts.push(`<line x1="${xs.toFixed(1)}" y1="${padT + 20}" x2="${xs.toFixed(1)}" y2="${sy(0)}" stroke="#D97706" stroke-width="2.2"/>`);
+        parts.push(`<circle cx="${xs.toFixed(1)}" cy="${(padT + 22).toFixed(1)}" r="4.2" fill="#D97706"/>`);
+        parts.push(`<text x="${(xs + 4).toFixed(1)}" y="${padT + 26}" font-size="10" fill="#B45309" font-weight="700">#${selS.id}: ${vSel.toFixed(state.stat === 'z' ? 2 : 2)}</text>`);
+      }
+    }
   }
 
-  // Área sombreada del evento y curva normal teórica del TCL
+  // Área sombreada del evento y campana normal teórica del TCL
   const c1S = meanToStat(state.c1Mean);
   const c2S = meanToStat(state.c2Mean);
   let shLo = xMin, shHi = xMax;
@@ -421,7 +602,7 @@ function renderCltSVG(clt) {
     const clampLo = Math.max(xMin, Math.min(xMax, shLo));
     const clampHi = Math.max(xMin, Math.min(xMax, shHi));
     const poly = `${sx(clampLo).toFixed(1)},${sy(0).toFixed(1)} ${shadePts.join(' ')} ${sx(clampHi).toFixed(1)},${sy(0).toFixed(1)}`;
-    parts.push(`<polygon points="${poly}" fill="rgba(24,95,165,0.28)"/>`);
+    parts.push(`<polygon points="${poly}" fill="rgba(24,95,165,0.26)"/>`);
   }
   parts.push(`<polyline points="${curvePts.join(' ')}" fill="none" stroke="#185FA5" stroke-width="2.4"/>`);
 
@@ -430,12 +611,11 @@ function renderCltSVG(clt) {
     const fVal = meanToStat(FICHA9_SAMPLE_MEAN);
     if (fVal >= xMin && fVal <= xMax) {
       const xf = sx(fVal);
-      parts.push(`<line x1="${xf.toFixed(1)}" y1="${padT + 8}" x2="${xf.toFixed(1)}" y2="${sy(0)}" stroke="#6D28D9" stroke-dasharray="4 2" stroke-width="1.9"/>`);
-      parts.push(`<text x="${(xf + 4).toFixed(1)}" y="${padT + 16}" font-size="10" fill="#6D28D9" font-weight="700">Ficha 9 (${fVal.toFixed(state.stat === 'z' ? 2 : 1)})</text>`);
+      parts.push(`<line x1="${xf.toFixed(1)}" y1="${padT + 6}" x2="${xf.toFixed(1)}" y2="${sy(0)}" stroke="#6D28D9" stroke-dasharray="4 2" stroke-width="1.8"/>`);
+      parts.push(`<text x="${(xf + 4).toFixed(1)}" y="${padT + 13}" font-size="9.8" fill="#6D28D9" font-weight="700">Ficha 9 (${fVal.toFixed(state.stat === 'z' ? 2 : 1)})</text>`);
     }
   }
 
-  // Eje X
   parts.push(`<line x1="${padL}" y1="${sy(0)}" x2="${W - padR}" y2="${sy(0)}" stroke="#1C1B18" stroke-width="1.2"/>`);
   const ticks = 6;
   const dec = state.stat === 'z' ? 1 : (state.stat === 'sum' ? 0 : 1);
@@ -465,7 +645,7 @@ function updateConverter() {
     `&Phi;(z) = <strong>${(pLe * 100).toFixed(2)} %</strong>, &nbsp;Cola derecha 1 &minus; &Phi;(z) = <strong>${(pGt * 100).toFixed(2)} %</strong>.`;
 }
 
-/* ---------- Explorador tabla N(0,1) en pestaña Teoría ---------- */
+/* ---------- Explorador tabla N(0,1) ---------- */
 function updateZTableExplorer() {
   const z = parseFloat(document.getElementById('explorer-z').value);
   const phi = normCdf(z);
@@ -479,7 +659,7 @@ function updateZTableExplorer() {
     `Central P(|Z| &le; ${absZ.toFixed(2)}) = <strong>${central.toFixed(4)}</strong>`;
 }
 
-/* ---------- Tabla de los 30 registros + descargas CSV ---------- */
+/* ---------- Tabla de los 30 registros oficiales + descargas CSV ---------- */
 function populateSampleTable() {
   const tbody = document.getElementById('sample-tbody');
   tbody.innerHTML = SAMPLE_DATA.map((r, i) => {
@@ -588,7 +768,6 @@ function renderQuiz() {
 
 /* ---------- Inicialización y eventos ---------- */
 document.addEventListener('DOMContentLoaded', () => {
-  // Pestañas
   document.querySelectorAll('.toggle-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.toggle-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
@@ -598,83 +777,116 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Selector de población
   document.querySelectorAll('.scenario-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       stopAnimation();
       document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.popKey = btn.dataset.pop;
-      state.sampleMeans = [];
-      state.lastSample = state.popKey === 'ficha9' ? SAMPLE_DATA.map(r => r[1]) : drawOneSample(state.n);
+      state.samples = [];
+      state.selectedIdx = -1;
       syncThresholdInputs();
-      updateAll();
+      updateAll(true);
     });
   });
 
-  // Tamaño muestral n (slider y píldoras rápidas)
   const setN = newN => {
     stopAnimation();
     state.n = newN;
     document.getElementById('in-n').value = newN;
-    state.sampleMeans = [];
-    state.lastSample = (state.popKey === 'ficha9' && newN === 30) ? SAMPLE_DATA.map(r => r[1]) : drawOneSample(newN);
+    state.samples = [];
+    state.selectedIdx = -1;
     syncThresholdInputs();
-    updateAll();
+    updateAll(true);
   };
   document.getElementById('in-n').addEventListener('input', e => setN(parseInt(e.target.value, 10)));
   document.querySelectorAll('.mini-pill').forEach(b => {
     b.addEventListener('click', () => setN(parseInt(b.dataset.n, 10)));
   });
 
-  // Selector Media / Suma / Z y FPC
   document.getElementById('in-stat').addEventListener('change', e => {
     state.stat = e.target.value;
     syncThresholdInputs();
-    updateAll();
+    updateAll(true);
   });
   document.getElementById('in-fpc').addEventListener('change', e => {
     state.useFpc = e.target.checked;
     syncThresholdInputs();
-    updateAll();
+    updateAll(true);
   });
 
-  // Evento y umbrales
   document.getElementById('in-op').addEventListener('change', e => {
     state.op = e.target.value;
     syncThresholdInputs();
-    updateAll();
+    updateAll(true);
   });
   document.getElementById('in-c1').addEventListener('input', e => {
     const v = parseFloat(e.target.value);
-    if (!Number.isNaN(v)) { state.c1Mean = statToMean(v); updateAll(); }
+    if (!Number.isNaN(v)) { state.c1Mean = statToMean(v); updateAll(true); }
   });
   document.getElementById('in-c2').addEventListener('input', e => {
     const v = parseFloat(e.target.value);
-    if (!Number.isNaN(v)) { state.c2Mean = statToMean(v); updateAll(); }
+    if (!Number.isNaN(v)) { state.c2Mean = statToMean(v); updateAll(true); }
   });
 
   document.getElementById('toggle-ficha-mark').addEventListener('change', e => {
     state.showFichaMark = e.target.checked;
-    updateAll();
+    updateAll(false);
   });
 
-  // Botones de simulación
-  document.getElementById('btn-draw-1').addEventListener('click', () => runSimulationBatch(1, false));
-  document.getElementById('btn-draw-200').addEventListener('click', () => runSimulationBatch(200, false));
+  // Botones de simulación:
+  // "+1 Muestra" acumula 1 muestra nueva y la selecciona para ver cómo salió y su media.
+  // "Simular 200 Muestras" genera exactamente 200 muestras (#1 a #200).
+  // "Simular 2.000 Muestras" genera exactamente 2.000 muestras (#1 a #2000).
+  document.getElementById('btn-draw-1').addEventListener('click', () => { stopAnimation(); runSimulationBatch(1, false); });
+  document.getElementById('btn-draw-200').addEventListener('click', () => { stopAnimation(); runSimulationBatch(200, true); });
   document.getElementById('btn-draw-2000').addEventListener('click', () => { stopAnimation(); runSimulationBatch(2000, true); });
   document.getElementById('btn-animate').addEventListener('click', toggleAnimation);
+
+  // Selección de cualquier muestra en la tabla o con Anterior / Siguiente
+  document.getElementById('sim-log-tbody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-sidx]');
+    if (!tr) return;
+    state.selectedIdx = parseInt(tr.dataset.sidx, 10);
+    const clt = getCltParams();
+    renderInspectorAndLog(clt, false);
+    renderPopulationSVG(clt.pop);
+    renderCltSVG(clt);
+  });
+  document.getElementById('btn-prev-sample').addEventListener('click', () => {
+    if (state.selectedIdx > 0) {
+      state.selectedIdx--;
+      const clt = getCltParams();
+      renderInspectorAndLog(clt, false);
+      renderPopulationSVG(clt.pop);
+      renderCltSVG(clt);
+    }
+  });
+  document.getElementById('btn-next-sample').addEventListener('click', () => {
+    if (state.selectedIdx < state.samples.length - 1) {
+      state.selectedIdx++;
+      const clt = getCltParams();
+      renderInspectorAndLog(clt, false);
+      renderPopulationSVG(clt.pop);
+      renderCltSVG(clt);
+    }
+  });
+
+  // Exportar CSV de resultados de la simulación
+  document.getElementById('btn-export-sim-csv').addEventListener('click', exportSimulatedSamplesCSV);
+  document.getElementById('btn-export-sim-csv-2').addEventListener('click', exportSimulatedSamplesCSV);
+
   document.getElementById('btn-sim-reset').addEventListener('click', () => {
     stopAnimation();
-    state.sampleMeans = [];
-    state.lastSample = state.popKey === 'ficha9' && state.n === 30 ? SAMPLE_DATA.map(r => r[1]) : [];
-    updateAll();
+    state.samples = [];
+    state.selectedIdx = -1;
+    updateAll(true);
   });
   document.getElementById('btn-sim-default').addEventListener('click', () => {
     stopAnimation();
     state.popKey = 'ficha9'; state.n = 30; state.stat = 'mean'; state.useFpc = false;
     state.op = 'gt'; state.c1Mean = 60.0; state.c2Mean = 65.0;
-    state.sampleMeans = []; state.lastSample = SAMPLE_DATA.map(r => r[1]);
+    state.samples = []; state.selectedIdx = -1;
     document.querySelectorAll('.scenario-btn').forEach(b => b.classList.toggle('active', b.dataset.pop === 'ficha9'));
     document.getElementById('in-n').value = 30;
     document.getElementById('in-stat').value = 'mean';
@@ -682,14 +894,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('in-op').value = 'gt';
     document.getElementById('in-conv-xbar').value = 57.42;
     syncThresholdInputs();
-    updateAll();
+    updateAll(true);
   });
 
-  // Sliders auxiliares
   document.getElementById('in-conv-xbar').addEventListener('input', updateConverter);
   document.getElementById('explorer-z').addEventListener('input', updateZTableExplorer);
 
-  // Botones desde Ejercicio Examen
   document.getElementById('btn-practice-load').addEventListener('click', () => {
     document.getElementById('btn-sim-default').click();
     document.querySelector('[data-tab="sim"]').click();
@@ -703,7 +913,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('in-conv-xbar').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
-  // Descargas CSV
   document.getElementById('btn-download-sample').addEventListener('click', () => {
     const body = 'id_pob,demanda\n' + SAMPLE_DATA.map(r => `${r[0]},${r[1]}`).join('\n') + '\n';
     downloadCSV('sesion_09_muestra.csv', body);
@@ -720,5 +929,5 @@ document.addEventListener('DOMContentLoaded', () => {
   updateZTableExplorer();
   renderQuiz();
   syncThresholdInputs();
-  updateAll();
+  updateAll(true);
 });

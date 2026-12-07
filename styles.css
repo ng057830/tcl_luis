@@ -114,6 +114,10 @@ input[type="number"] { width: 88px; }
 .btn-main:hover { opacity: 0.92; }
 .btn-purple { background: var(--purple); color: #FFF; }
 .btn-purple:hover { opacity: 0.92; }
+.btn-success { background: var(--success); color: #FFF; }
+.btn-success:hover:not(:disabled) { opacity: 0.92; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.btn-sm { padding: 0.4rem 0.75rem; font-size: 0.82rem; }
 .btn-secondary { background: var(--purple-light); color: var(--purple); }
 .btn-clear { background: var(--surface-alt); color: var(--text-muted); border: 1px solid var(--border-strong); }
 
@@ -236,6 +240,62 @@ input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer
 .freq-table th, .freq-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; }
 .freq-table th { background: var(--surface-alt); font-weight: 700; color: var(--text-muted); }
 .freq-table tr.row-highlight { background: var(--primary-light); }
+
+/* Inspector y registro de muestras simuladas */
+.sim-log-header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+  gap: 0.85rem; margin-bottom: 0.9rem;
+}
+.sim-log-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+
+.sample-inspector {
+  background: var(--surface-alt); border: 1px solid var(--border-strong);
+  border-left: 5px solid var(--amber); border-radius: var(--radius-md);
+  padding: 0.95rem 1.1rem; margin-bottom: 0.95rem;
+}
+.inspector-empty { color: var(--text-muted); font-size: 0.92rem; }
+.inspector-top {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 0.65rem; margin-bottom: 0.6rem;
+}
+.inspector-title { font-weight: 700; font-size: 1rem; color: var(--text); }
+.inspector-formula {
+  background: #FFF; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 0.55rem 0.8rem; font-size: 0.92rem; margin-bottom: 0.6rem;
+}
+.inspector-formula strong.mean-pill {
+  background: var(--purple-light); color: var(--purple); padding: 0.12rem 0.5rem; border-radius: 6px;
+}
+.chips-wrap {
+  display: flex; flex-wrap: wrap; gap: 0.32rem; max-height: 128px; overflow-y: auto;
+  padding: 0.2rem 0;
+}
+.val-chip {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  background: #FFF; border: 1px solid var(--border-strong); border-radius: 6px;
+  padding: 0.14rem 0.46rem; font-size: 0.81rem; font-variant-numeric: tabular-nums;
+}
+.val-chip .chip-idx { color: var(--text-muted); font-size: 0.73rem; }
+
+.sim-table-scroll {
+  max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.sim-log-table thead th { position: sticky; top: 0; z-index: 2; background: #EFECE6; }
+.sim-log-table tbody tr { cursor: pointer; transition: background 0.12s; }
+.sim-log-table tbody tr:hover { background: var(--amber-light); }
+.sim-log-table tbody tr.selected-sample-row {
+  background: var(--amber-light); outline: 2px solid var(--amber); outline-offset: -2px;
+}
+.values-preview {
+  max-width: 310px; font-size: 0.81rem; color: var(--text-muted);
+  font-variant-numeric: tabular-nums; line-height: 1.35; word-break: break-word;
+}
+.mean-cell { font-weight: 700; color: var(--purple); font-size: 0.95rem; }
+.badge-hit {
+  display: inline-block; padding: 0.1rem 0.48rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+}
+.badge-hit.yes { background: var(--success-light); color: var(--success); }
+.badge-hit.no  { background: var(--surface-alt); color: var(--text-muted); border: 1px solid var(--border); }
 
 .quiz-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .quiz-score-pill { background: var(--purple-light); color: var(--purple); font-weight: 700; padding: 0.35rem 0.9rem; border-radius: 999px; }

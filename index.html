@@ -42,14 +42,15 @@
 
       <div class="action-panel">
         <div class="panel-group">
-          <button class="btn btn-main" id="btn-draw-1">+1 Muestra</button>
-          <button class="btn btn-main" id="btn-draw-200">+200 Muestras</button>
-          <button class="btn btn-purple" id="btn-draw-2000">▶ Simular 2.000 Muestras (Ficha 9)</button>
-          <button class="btn btn-secondary" id="btn-animate">🎬 Animar en vivo</button>
+          <button class="btn btn-main" id="btn-draw-1">+1 Muestra (ver detalle)</button>
+          <button class="btn btn-main" id="btn-draw-200">▶ Simular 200 Muestras</button>
+          <button class="btn btn-purple" id="btn-draw-2000">▶ Simular 2.000 Muestras</button>
+          <button class="btn btn-secondary" id="btn-animate">🎬 Animar una a una</button>
         </div>
         <div class="panel-group">
+          <button class="btn btn-success" id="btn-export-sim-csv" disabled>⬇ Descargar CSV de simulación (0)</button>
           <button class="btn btn-secondary" id="btn-sim-default">Restaurar Ficha 9</button>
-          <button class="btn btn-clear" id="btn-sim-reset">Reiniciar (\(M=0\))</button>
+          <button class="btn btn-clear" id="btn-sim-reset">Limpiar</button>
         </div>
       </div>
 
@@ -115,7 +116,7 @@
           </div>
           <div class="chart-legend">
             <span class="legend-item"><span class="dot dot-real"></span> Población \(X\) (\(\mu\), \(\sigma\))</span>
-            <span class="legend-item"><span class="dot dot-amber"></span> Última muestra extraída (\(n\) datos)</span>
+            <span class="legend-item"><span class="dot dot-amber"></span> Muestra inspeccionada (\(n\) datos)</span>
             <span class="legend-item"><span class="dot dot-purple"></span> Media \(\bar{x}\) de esa muestra</span>
           </div>
           <div class="svg-wrapper" id="pop-svg-wrap"></div>
@@ -171,6 +172,45 @@
             <div><span>Población \(\mu\) / \(\sigma\):</span> <strong>50.21 / 49.87</strong></div>
             <div><span>Muestra CSV \(\bar{x}\) / \(z\):</span> <strong>57.42 / z = +0.791</strong></div>
           </div>
+        </div>
+      </div>
+
+      <!-- Inspector de cada muestra simulada + Tabla completa de las M muestras + Descarga CSV -->
+      <div class="table-card sim-log-card">
+        <div class="sim-log-header">
+          <div>
+            <h3>📋 Registro Completo de Muestras Simuladas (<span id="log-total-badge">0 muestras</span>)</h3>
+            <p class="chart-sub">Haz clic en cualquier fila para inspeccionar todos los valores que salieron en esa muestra y comprobar cómo se calcula su media \(\bar{x}\).</p>
+          </div>
+          <div class="sim-log-actions">
+            <button class="btn btn-clear btn-sm" id="btn-prev-sample" disabled>◀ Anterior</button>
+            <button class="btn btn-clear btn-sm" id="btn-next-sample" disabled>Siguiente ▶</button>
+            <button class="btn btn-main" id="btn-export-sim-csv-2" disabled>⬇ Generar y Descargar CSV de Resultados</button>
+          </div>
+        </div>
+
+        <!-- Detalle paso a paso de la muestra seleccionada -->
+        <div class="sample-inspector" id="sample-inspector">
+          <div class="inspector-empty">Todavía no has simulado muestras. Pulsa <strong>«+1 Muestra»</strong> o <strong>«Simular 200 Muestras»</strong> arriba para ver cada muestra, todos sus valores extraídos y el cálculo exacto de su media.</div>
+        </div>
+
+        <!-- Tabla con TODAS las muestras simuladas (si simulas 200, salen las 200 filas) -->
+        <div class="sim-table-scroll" id="sim-table-wrap" hidden>
+          <table class="freq-table sim-log-table">
+            <thead>
+              <tr>
+                <th>Muestra #</th>
+                <th>Tamaño \(n\)</th>
+                <th>Valores que salieron en la muestra (\(x_1, x_2, \dots, x_n\))</th>
+                <th>Suma \(S_n = \sum x_i\)</th>
+                <th>Media \(\bar{x} = S_n / n\)</th>
+                <th>Desv. \(s\)</th>
+                <th>Tipificado \(z\)</th>
+                <th>¿Cumple evento?</th>
+              </tr>
+            </thead>
+            <tbody id="sim-log-tbody"></tbody>
+          </table>
         </div>
       </div>
 
