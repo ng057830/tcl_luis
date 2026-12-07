@@ -134,9 +134,10 @@
             </label>
           </div>
           <div class="chart-legend">
-            <span class="legend-item"><span class="dot dot-theo"></span> Campana TCL y área teórica</span>
-            <span class="legend-item"><span class="dot dot-sim"></span> Histograma de \(M\) muestras reales</span>
-            <span class="legend-item"><span class="dot dot-purple"></span> Muestra oficial Ficha 9 (\(\bar{x}=57.42\))</span>
+            <span class="legend-item"><span class="dot dot-theo"></span> Campana TCL y área</span>
+            <span class="legend-item"><span class="dot dot-sim"></span> Histograma y media exp. \(\bar{\bar{x}}\)</span>
+            <span class="legend-item"><span class="dot dot-danger"></span> Media real \(\mu\)</span>
+            <span class="legend-item"><span class="dot dot-purple"></span> Muestra Ficha 9 (\(\bar{x}=57.42\))</span>
           </div>
           <div class="svg-wrapper" id="clt-svg-wrap"></div>
         </div>
@@ -175,6 +176,41 @@
         </div>
       </div>
 
+      <!-- Panel destacado: Promedio de las Medias (Media Experimental vs Media Real) -->
+      <div class="mean-compare-card" id="mean-compare-card">
+        <div class="mean-compare-header">
+          <div>
+            <h3>⚖️ Promedio de las Medias (\(\bar{\bar{x}}\)): Media Experimental vs. Media Real (\(\mu\))</h3>
+            <p class="chart-sub">En cada ejercicio de simulación promediamos todas las medias obtenidas \(\bar{\bar{x}} = \frac{1}{M}\sum_{m=1}^{M}\bar{x}_m\) para comprobar experimentalmente que \(\operatorname{E}[\bar{X}] = \mu\).</p>
+          </div>
+          <span class="convergence-badge" id="conv-badge">Esperando simulación…</span>
+        </div>
+
+        <div class="mean-compare-grid">
+          <div class="mc-box mc-real">
+            <div class="mc-label">🎯 Media Real Poblacional (\(\mu\))</div>
+            <div class="mc-val" id="mc-real-mu">50.214</div>
+            <div class="mc-sub" id="mc-real-se">Error estándar real \(\sigma/\sqrt{n}\): 9.105</div>
+          </div>
+
+          <div class="mc-box mc-exp">
+            <div class="mc-label">🧪 Promedio de las <span id="mc-m-label">0</span> Medias (\(\bar{\bar{x}}\) experimental)</div>
+            <div class="mc-val" id="mc-exp-mean">—</div>
+            <div class="mc-sub" id="mc-exp-se">Desv. experimental entre medias \(s_{\bar{X}}\): —</div>
+          </div>
+
+          <div class="mc-box mc-diff">
+            <div class="mc-label">📏 Diferencia (\(\bar{\bar{x}} - \mu\)) y Error Relativo</div>
+            <div class="mc-val" id="mc-diff-val">—</div>
+            <div class="mc-sub" id="mc-diff-pct">Simula muestras para comparar con \(\mu\)</div>
+          </div>
+        </div>
+
+        <div class="mc-formula-bar" id="mc-formula-bar">
+          Pulsa <strong>«+1 Muestra»</strong>, <strong>«Simular 200 Muestras»</strong> o <strong>«Simular 2.000 Muestras»</strong> para ver aquí la suma explícita de las medias muestrales dividida entre \(M\) y su convergencia hacia la media real \(\mu\).
+        </div>
+      </div>
+
       <!-- Inspector de cada muestra simulada + Tabla completa de las M muestras + Descarga CSV -->
       <div class="table-card sim-log-card">
         <div class="sim-log-header">
@@ -201,15 +237,17 @@
               <tr>
                 <th>Muestra #</th>
                 <th>Tamaño \(n\)</th>
-                <th>Valores que salieron en la muestra (\(x_1, x_2, \dots, x_n\))</th>
-                <th>Suma \(S_n = \sum x_i\)</th>
-                <th>Media \(\bar{x} = S_n / n\)</th>
-                <th>Desv. \(s\)</th>
+                <th>Valores que salieron (\(x_1, \dots, x_n\))</th>
+                <th>Suma \(S_n\)</th>
+                <th>Media \(\bar{x}_m\)</th>
+                <th>Promedio acum. \(\bar{\bar{x}}_{1..m}\)</th>
+                <th>Error vs \(\mu\)</th>
                 <th>Tipificado \(z\)</th>
-                <th>¿Cumple evento?</th>
+                <th>¿Evento?</th>
               </tr>
             </thead>
             <tbody id="sim-log-tbody"></tbody>
+            <tfoot id="sim-log-tfoot"></tfoot>
           </table>
         </div>
       </div>

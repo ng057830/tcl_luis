@@ -169,6 +169,7 @@ input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer
 .dot-sim    { background: var(--success); }
 .dot-amber  { background: var(--amber); }
 .dot-purple { background: var(--purple); }
+.dot-danger { background: var(--danger); }
 
 .svg-wrapper { width: 100%; overflow-x: auto; }
 .svg-wrapper svg { width: 100%; height: auto; display: block; }
@@ -240,6 +241,47 @@ input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer
 .freq-table th, .freq-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; }
 .freq-table th { background: var(--surface-alt); font-weight: 700; color: var(--text-muted); }
 .freq-table tr.row-highlight { background: var(--primary-light); }
+
+/* Panel destacado: Promedio de las Medias (Media Experimental vs Real) */
+.mean-compare-card {
+  background: var(--surface); border: 2px solid rgba(24, 95, 165, 0.25);
+  border-radius: var(--radius-lg); padding: 1.2rem 1.35rem; margin-bottom: 1.15rem;
+}
+.mean-compare-header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+  gap: 0.75rem; margin-bottom: 0.9rem;
+}
+.convergence-badge {
+  background: var(--purple-light); color: var(--purple); font-weight: 700;
+  font-size: 0.83rem; padding: 0.3rem 0.8rem; border-radius: 999px; white-space: nowrap;
+}
+.convergence-badge.good { background: var(--success-light); color: var(--success); }
+.mean-compare-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.85rem; margin-bottom: 0.85rem;
+}
+.mc-box {
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 0.85rem 1rem; background: var(--surface-alt);
+}
+.mc-real { border-left: 4px solid var(--danger); }
+.mc-exp  { border-left: 4px solid var(--success); background: #F6FBF2; }
+.mc-diff { border-left: 4px solid var(--primary); }
+.mc-label { font-size: 0.83rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.2rem; }
+.mc-val { font-size: 1.65rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mc-real .mc-val { color: var(--danger); }
+.mc-exp  .mc-val { color: var(--success); }
+.mc-diff .mc-val { color: var(--primary); }
+.mc-sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem; }
+.mc-formula-bar {
+  background: var(--primary-light); border-left: 4px solid var(--primary);
+  padding: 0.65rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.sim-log-table tfoot td {
+  position: sticky; bottom: 0; z-index: 2;
+  background: #EAF3DE; font-weight: 700; border-top: 2px solid var(--success);
+}
 
 /* Inspector y registro de muestras simuladas */
 .sim-log-header {

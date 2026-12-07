@@ -295,10 +295,72 @@ function updateAll(rebuildLogTable = true) {
   };
   document.getElementById('clt-chart-title').textContent = titles[state.stat];
 
+  updateMeanComparisonCard(clt);
   updateConverter();
   renderInspectorAndLog(clt, rebuildLogTable);
   renderPopulationSVG(pop);
   renderCltSVG(clt);
+}
+
+/* ---------- Panel dedicado: Promedio de las M medias (Experimental vs Real) ---------- */
+function updateMeanComparisonCard(clt) {
+  const { seMean, pop } = clt;
+  const M = state.samples.length;
+  const badge = document.getElementById('conv-badge');
+
+  document.getElementById('mc-real-mu').textContent = pop.mu.toFixed(3);
+  document.getElementById('mc-real-se').textContent = `Error estándar teórico SE(X̄) = σ/√${state.n} = ${seMean.toFixed(3)}`;
+  document.getElementById('mc-m-label').textContent = M.toLocaleString('es-ES');
+
+  if (M === 0) {
+    badge.textContent = 'Esperando simulación…';
+    badge.classList.remove('good');
+    document.getElementById('mc-exp-mean').textContent = '—';
+    document.getElementById('mc-exp-se').textContent = 'Desv. experimental entre medias s_X̄: —';
+    document.getElementById('mc-diff-val').textContent = '—';
+    document.getElementById('mc-diff-pct').textContent = 'Simula muestras para comparar x̿ con μ';
+    document.getElementById('mc-formula-bar').innerHTML =
+      `Pulsa <strong>«+1 Muestra»</strong>, <strong>«Simular 200 Muestras»</strong> o <strong>«Simular 2.000 Muestras»</strong> para ver aquí el promedio de todas las medias muestrales frente a la media real <strong>&mu; = ${pop.mu.toFixed(3)}</strong>.`;
+    return;
+  }
+
+  let sumMeans = 0;
+  for (let i = 0; i < M; i++) sumMeans += state.samples[i].mean;
+  const grandMean = sumMeans / M;
+
+  let sqMeans = 0;
+  for (let i = 0; i < M; i++) sqMeans += (state.samples[i].mean - grandMean) ** 2;
+  const sdMeans = M > 1 ? Math.sqrt(sqMeans / (M - 1)) : 0;
+
+  const diff = grandMean - pop.mu;
+  const absDiff = Math.abs(diff);
+  const relErrPct = pop.mu !== 0 ? (absDiff / Math.abs(pop.mu)) * 100 : 0;
+
+  document.getElementById('mc-exp-mean').textContent = grandMean.toFixed(3);
+  document.getElementById('mc-exp-se').textContent = M > 1
+    ? `Desv. experimental entre medias s_X̄ = ${sdMeans.toFixed(3)} (real: ${seMean.toFixed(3)})`
+    : 'Simula al menos 2 muestras para medir dispersión entre medias';
+
+  document.getElementById('mc-diff-val').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(3)}`;
+  document.getElementById('mc-diff-pct').textContent = `Error absoluto: ${absDiff.toFixed(3)} u. (${relErrPct.toFixed(2)} % respecto a μ)`;
+
+  if (relErrPct <= 2.0) {
+    badge.textContent = `✓ Alta convergencia (error ${relErrPct.toFixed(2)} %)`;
+    badge.classList.add('good');
+  } else {
+    badge.textContent = `M = ${M} muestras (error ${relErrPct.toFixed(2)} %)`;
+    badge.classList.remove('good');
+  }
+
+  const termsPreview = M <= 6
+    ? state.samples.map(s => s.mean.toFixed(2)).join(' + ')
+    : `${state.samples.slice(0, 4).map(s => s.mean.toFixed(2)).join(' + ')} + … + ${state.samples[M - 1].mean.toFixed(2)}`;
+
+  document.getElementById('mc-formula-bar').innerHTML =
+    `<strong>Promedio de las ${M} medias (Media Experimental):</strong> &nbsp;` +
+    `x̿ = (${termsPreview}) / ${M} = <strong>${sumMeans.toFixed(2)} / ${M} = ${grandMean.toFixed(3)}</strong> ` +
+    `&nbsp;vs.&nbsp; <strong>Media Real &mu; = ${pop.mu.toFixed(3)}</strong> ` +
+    `&nbsp;&rarr;&nbsp; Diferencia = <strong>${diff >= 0 ? '+' : ''}${diff.toFixed(3)}</strong> (${relErrPct.toFixed(2)} %).`;
 }
 
 /* ---------- Inspector detallado de una muestra + Tabla de las M muestras ---------- */
@@ -312,12 +374,14 @@ function renderInspectorAndLog(clt, rebuildTable = true) {
   const inspector = document.getElementById('sample-inspector');
   const tableWrap = document.getElementById('sim-table-wrap');
   const tbody = document.getElementById('sim-log-tbody');
+  const tfoot = document.getElementById('sim-log-tfoot');
 
   if (M === 0) {
     prevBtn.disabled = true;
     nextBtn.disabled = true;
     tableWrap.hidden = true;
     tbody.innerHTML = '';
+    tfoot.innerHTML = '';
     inspector.innerHTML =
       `<div class="inspector-empty">Todavía no has simulado muestras. Pulsa <strong>«+1 Muestra»</strong> o <strong>«Simular 200 Muestras»</strong> arriba para ver cómo salió cada muestra, todos sus valores extraídos y el cálculo exacto de su media.</div>`;
     return;
@@ -365,26 +429,41 @@ function renderInspectorAndLog(clt, rebuildTable = true) {
   tableWrap.hidden = false;
   if (rebuildTable) {
     const rowsHtml = new Array(M);
+    let runningSumMeans = 0;
     for (let idx = 0; idx < M; idx++) {
       const s = state.samples[idx];
+      runningSumMeans += s.mean;
+      const runningAvgMean = runningSumMeans / (idx + 1);
+      const errVsMu = runningAvgMean - clt.pop.mu;
       const z = (s.mean - clt.pop.mu) / clt.seMean;
       const hit = meetsConditionMean(s.mean);
-      const valsText = s.values.length <= 12
+      const valsText = s.values.length <= 10
         ? s.values.map(v => v.toFixed(2)).join(', ')
-        : s.values.slice(0, 8).map(v => v.toFixed(2)).join(', ') + `, … (${s.n} datos; clic para ver todos)`;
+        : s.values.slice(0, 6).map(v => v.toFixed(2)).join(', ') + `, … (${s.n} datos; clic para ver)`;
       rowsHtml[idx] = `<tr data-sidx="${idx}" class="${idx === state.selectedIdx ? 'selected-sample-row' : ''}">
         <td><strong>#${s.id}</strong></td>
         <td>${s.n}</td>
         <td class="values-preview">${valsText}</td>
         <td>${s.sum.toFixed(2)}</td>
         <td class="mean-cell">${s.mean.toFixed(3)}</td>
-        <td>${s.sd.toFixed(2)}</td>
+        <td><strong>${runningAvgMean.toFixed(3)}</strong></td>
+        <td>${errVsMu >= 0 ? '+' : ''}${errVsMu.toFixed(3)}</td>
         <td>${z >= 0 ? '+' : ''}${z.toFixed(3)}</td>
         <td><span class="badge-hit ${hit ? 'yes' : 'no'}">${hit ? 'Sí' : 'No'}</span></td>
       </tr>`;
     }
     tbody.innerHTML = rowsHtml.join('');
-    // Desplazar suavemente a la fila seleccionada si es la última recién creada
+
+    const finalGrandMean = runningSumMeans / M;
+    const finalDiff = finalGrandMean - clt.pop.mu;
+    const finalPct = clt.pop.mu !== 0 ? (Math.abs(finalDiff) / Math.abs(clt.pop.mu)) * 100 : 0;
+    tfoot.innerHTML = `<tr>
+      <td colspan="4">RESUMEN EXPERIMENTAL (${M} muestras de n=${state.n}) vs. MEDIA REAL (μ = ${clt.pop.mu.toFixed(3)})</td>
+      <td>x̿ = ${finalGrandMean.toFixed(3)}</td>
+      <td>μ = ${clt.pop.mu.toFixed(3)}</td>
+      <td colspan="3">Dif: ${finalDiff >= 0 ? '+' : ''}${finalDiff.toFixed(3)} (${finalPct.toFixed(2)} %)</td>
+    </tr>`;
+
     const activeRow = tbody.querySelector('tr.selected-sample-row');
     if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
   } else {
@@ -416,8 +495,12 @@ function exportSimulatedSamplesCSV() {
     'muestra_num',
     'poblacion',
     'tamano_n',
+    'media_real_mu',
     'suma_Sn',
-    'media_xbar',
+    'media_muestral_xbar',
+    'promedio_acumulado_medias_xbarbar',
+    'diferencia_experimental_vs_real',
+    'error_relativo_pct',
     'desv_muestral_s',
     'z_tipificado',
     'cumple_evento',
@@ -426,16 +509,25 @@ function exportSimulatedSamplesCSV() {
   ].join(',');
 
   const lines = [header];
+  let runningSum = 0;
   for (let idx = 0; idx < M; idx++) {
     const s = state.samples[idx];
+    runningSum += s.mean;
+    const runningAvg = runningSum / (idx + 1);
+    const diff = runningAvg - clt.pop.mu;
+    const relPct = clt.pop.mu !== 0 ? (Math.abs(diff) / Math.abs(clt.pop.mu)) * 100 : 0;
     const z = (s.mean - clt.pop.mu) / clt.seMean;
     const hit = meetsConditionMean(s.mean) ? 1 : 0;
     const row = [
       s.id,
       state.popKey,
       s.n,
+      clt.pop.mu.toFixed(4),
       s.sum.toFixed(3),
       s.mean.toFixed(4),
+      runningAvg.toFixed(4),
+      diff.toFixed(4),
+      relPct.toFixed(3),
       s.sd.toFixed(4),
       z.toFixed(4),
       hit,
@@ -444,6 +536,24 @@ function exportSimulatedSamplesCSV() {
     ];
     lines.push(row.join(','));
   }
+
+  // Fila final de resumen en el CSV comparando promedio total de las M medias vs media real
+  const grandMean = runningSum / M;
+  const totalDiff = grandMean - clt.pop.mu;
+  const totalPct = clt.pop.mu !== 0 ? (Math.abs(totalDiff) / Math.abs(clt.pop.mu)) * 100 : 0;
+  const padEmpty = new Array(3 + xCols.length + idCols.length).fill('');
+  lines.push([
+    'PROMEDIO_TOTAL_MEDIAS',
+    state.popKey,
+    n,
+    clt.pop.mu.toFixed(4),
+    '',
+    grandMean.toFixed(4),
+    grandMean.toFixed(4),
+    totalDiff.toFixed(4),
+    totalPct.toFixed(3),
+    ...padEmpty
+  ].join(','));
 
   // Incluir BOM UTF-8 (\uFEFF) para apertura directa y limpia en Excel
   const csvContent = '\uFEFF' + lines.join('\n') + '\n';
@@ -605,6 +715,23 @@ function renderCltSVG(clt) {
     parts.push(`<polygon points="${poly}" fill="rgba(24,95,165,0.26)"/>`);
   }
   parts.push(`<polyline points="${curvePts.join(' ')}" fill="none" stroke="#185FA5" stroke-width="2.4"/>`);
+
+  // Línea roja punteada: Centro real poblacional (μ)
+  const xReal = sx(center);
+  parts.push(`<line x1="${xReal.toFixed(1)}" y1="${padT}" x2="${xReal.toFixed(1)}" y2="${sy(0)}" stroke="#B91C1C" stroke-dasharray="4 3" stroke-width="1.7"/>`);
+  parts.push(`<text x="${(xReal - 4).toFixed(1)}" y="${padT + 11}" text-anchor="end" font-size="9.8" fill="#B91C1C" font-weight="700">Real: ${center.toFixed(state.stat === 'z' ? 2 : 2)}</text>`);
+
+  // Línea verde sólida: Promedio experimental de las M medias (x̿)
+  if (M >= 1) {
+    const avgMeanRaw = state.samples.reduce((a, s) => a + s.mean, 0) / M;
+    const expVal = meanToStat(avgMeanRaw);
+    if (expVal >= xMin && expVal <= xMax) {
+      const xExp = sx(expVal);
+      parts.push(`<line x1="${xExp.toFixed(1)}" y1="${padT + 14}" x2="${xExp.toFixed(1)}" y2="${sy(0)}" stroke="#3B6D11" stroke-width="2.3"/>`);
+      parts.push(`<circle cx="${xExp.toFixed(1)}" cy="${(padT + 16).toFixed(1)}" r="4.0" fill="#3B6D11"/>`);
+      parts.push(`<text x="${(xExp + 4).toFixed(1)}" y="${padT + 19}" font-size="9.8" fill="#3B6D11" font-weight="700">Exp x̿: ${expVal.toFixed(state.stat === 'z' ? 2 : 2)}</text>`);
+    }
+  }
 
   // Marcador morado de la muestra oficial Ficha 9 (x_bar = 57.417)
   if (state.showFichaMark && state.popKey === 'ficha9') {
